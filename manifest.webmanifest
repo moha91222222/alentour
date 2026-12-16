@@ -1,0 +1,18 @@
+{
+  "name": "Alentours",
+  "short_name": "Alentours",
+  "description": "Ce qu'il y a autour de toi en Île-de-France : restos, cafés, magasins, pharmacies, parcs, Vélib… avec itinéraire à pied et avis.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F4EC",
+  "theme_color": "#0B5E4A",
+  "categories": ["travel", "navigation", "lifestyle"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
