@@ -53,22 +53,31 @@ export function compacter(elements) {
   return {tuiles, n};
 }
 
+// Une requête par groupe de types (plus petites = plus fiables), chaque groupe réessayé sur plusieurs serveurs.
 async function telecharger() {
-  const q = `[out:json][timeout:300][maxsize:536870912];(${TAGS.map(([k, vs]) => `nwr["${k}"~"^(${vs.join('|')})$"](${BBOX.join(',')});`).join('')});out center tags;`;
-  for (let essai = 0; essai < 3; essai++) {
+  const tous = [];
+  for (const [k, vs] of TAGS) {
+    const q = `[out:json][timeout:180];nwr["${k}"~"^(${vs.join('|')})$"](${BBOX.join(',')});out center tags;`;
+    tous.push(...await requete(q, k));
+  }
+  if (tous.length < 10000) throw new Error('Trop peu de lieux : ' + tous.length);
+  return tous;
+}
+async function requete(q, nom) {
+  for (let essai = 0; essai < 4; essai++) {
     for (const url of SERVEURS) {
       try {
-        console.log('Overpass :', url);
-        const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'alentour-build/1.0'}, signal: AbortSignal.timeout(360000)});
-        if (!r.ok) { console.log('  HTTP', r.status); continue; }
-        const j = await r.json();
-        if (!j.elements?.length || j.elements.length < 10000) { console.log('  réponse trop petite', j.elements?.length, j.remark || ''); continue; }
+        const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'alentour-build/1.0'}, signal: AbortSignal.timeout(240000)});
+        if (!r.ok) { console.log(`  ${nom} : ${url} HTTP ${r.status}`); continue; }
+        const j = JSON.parse(await r.text());
+        if (j.remark && /error|timed out/i.test(j.remark)) { console.log(`  ${nom} : ${url} ${j.remark}`); continue; }
+        console.log(`  ${nom} : ${j.elements.length} éléments (${url})`);
         return j.elements;
-      } catch (e) { console.log('  erreur', e.message); }
+      } catch (e) { console.log(`  ${nom} : ${url} ${e.cause?.code || e.message}`); }
     }
-    await new Promise(r => setTimeout(r, 30000 * (essai + 1)));
+    await new Promise(r => setTimeout(r, 20000 * (essai + 1)));
   }
-  throw new Error('Aucun serveur Overpass n\'a répondu');
+  throw new Error(`Aucun serveur Overpass n'a répondu pour ${nom}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
