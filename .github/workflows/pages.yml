@@ -23,11 +23,31 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      # Garde la dernière version réussie des lieux : si OpenStreetMap est saturé, on publie quand même avec elle.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .lieux-cache
+          key: lieux-${{ github.run_id }}
+          restore-keys: lieux-
       - name: Préparer les lieux de Paris
+        id: lieux
         run: |
           mkdir -p _site
           cp index.html config.js _site/
-          node scripts/lieux.mjs _site/data
+          if node scripts/lieux.mjs _site/data; then
+            rm -rf .lieux-cache && mkdir -p .lieux-cache && cp -r _site/data .lieux-cache/data
+            echo "nouveau=oui" >> "$GITHUB_OUTPUT"
+          elif [ -f .lieux-cache/data/meta.json ]; then
+            echo "::warning::OpenStreetMap indisponible, on garde les lieux de la dernière fois"
+            cp -r .lieux-cache/data _site/data
+          else
+            exit 1
+          fi
+      - if: steps.lieux.outputs.nouveau == 'oui'
+        uses: actions/cache/save@v4
+        with:
+          path: .lieux-cache
+          key: lieux-${{ github.run_id }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
