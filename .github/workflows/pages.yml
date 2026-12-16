@@ -1,4 +1,4 @@
-# Construit le site avec les lieux de Paris (OpenStreetMap) et le publie sur GitHub Pages.
+# Construit le site avec les lieux d'Île-de-France (extrait OpenStreetMap de Geofabrik) et le publie sur GitHub Pages.
 # Tourne à chaque modification de main, chaque lundi à 5 h (heure de Paris), ou à la main (onglet Actions > Run workflow).
 name: Publier le site
 on:
@@ -29,16 +29,27 @@ jobs:
           path: .lieux-cache
           key: lieux-${{ github.run_id }}
           restore-keys: lieux-
-      - name: Préparer les lieux de Paris
+      - name: Préparer les lieux d'Île-de-France
         id: lieux
         run: |
           mkdir -p _site
           cp index.html config.js _site/
-          if node scripts/lieux.mjs _site/data; then
+          telecharger() {
+            for u in https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf \
+                     https://download.geofabrik.de/europe/france/ile-de-france/ile-de-france-latest.osm.pbf; do
+              curl -fsSL --retry 3 --retry-delay 20 -o idf.osm.pbf "$u" && return 0
+            done
+            return 1
+          }
+          if telecharger \
+            && sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool \
+            && osmium tags-filter idf.osm.pbf $(node scripts/lieux.mjs --filtres) -o lieux.osm.pbf \
+            && osmium export lieux.osm.pbf -f geojsonseq --add-unique-id=type_id -o lieux.geojsonseq \
+            && node scripts/lieux.mjs _site/data lieux.geojsonseq; then
             rm -rf .lieux-cache && mkdir -p .lieux-cache && cp -r _site/data .lieux-cache/data
             echo "nouveau=oui" >> "$GITHUB_OUTPUT"
           elif [ -f .lieux-cache/data/meta.json ]; then
-            echo "::warning::OpenStreetMap indisponible, on garde les lieux de la dernière fois"
+            echo "::warning::Extrait OpenStreetMap indisponible, on garde les lieux de la dernière fois"
             cp -r .lieux-cache/data _site/data
           else
             exit 1
