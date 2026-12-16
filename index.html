@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0B5E4A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z' fill='%230B5E4A'/%3E%3Ccircle cx='24' cy='19' r='6' fill='%23F2B33D'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -91,6 +92,10 @@ h3{margin:6px 0 0;font-size:17px}
 .msg{font-size:14px;color:var(--mute);min-height:1em;margin:0}
 .msg.err{color:var(--err)}
 .leaflet-container{font:inherit}
+.pin i{display:block;width:16px;height:16px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 3px #0006;transition:transform .15s}
+.pin.on i{transform:scale(1.5)}
+.cluster div{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:800;font-size:13px;border:3px solid #ffffffcc;box-shadow:0 2px 6px #0005}
+.plus{padding:10px 14px;color:var(--mute);font-size:13px;text-align:center}
 </style>
 </head>
 <body>
@@ -141,26 +146,29 @@ h3{margin:6px 0 0;font-size:17px}
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
 <script type="module">
 import cfg from './config.js';
 
 // ---------- Réglages ----------
 const PARIS = [48.8589, 2.3470];              // Châtelet
-const OVERPASS = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter'];
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']; // secours si les fichiers préparés manquent
+const MAX_LISTE = 150; // la liste montre les plus proches ; la carte montre tout
 const GEOCODE = 'https://data.geopf.fr/geocodage/search';
 const VELIB = 'https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/';
 const FB = 'https://www.gstatic.com/firebasejs/13.5.1/';
 
 // Catégories : [clé OSM, valeurs]
 const CATS = [
-  {id:'manger',  nom:'Manger',         c:'#D9480F', tags:[['amenity',['restaurant','fast_food']],['shop',['bakery','pastry']]]},
-  {id:'boire',   nom:'Boire un verre', c:'#9C36B5', tags:[['amenity',['cafe','bar','pub']]]},
-  {id:'courses', nom:'Courses',        c:'#1971C2', tags:[['shop',['supermarket','convenience','greengrocer','butcher','cheese']]]},
-  {id:'sante',   nom:'Santé',          c:'#C92A2A', tags:[['amenity',['pharmacy','doctors','hospital','clinic','dentist']]]},
-  {id:'culture', nom:'Culture',        c:'#5F3DC4', tags:[['tourism',['museum','gallery','attraction']],['amenity',['cinema','theatre','arts_centre','library']],['historic',['monument']]]},
-  {id:'nature',  nom:'Nature',         c:'#2B8A3E', tags:[['leisure',['park','garden']]], named:true},
+  {id:'manger',  nom:'Manger',         c:'#C2410C', tags:[['amenity',['restaurant','fast_food']],['shop',['bakery','pastry']]]},
+  {id:'boire',   nom:'Boire un verre', c:'#C2255C', tags:[['amenity',['cafe','bar','pub']]]},
+  {id:'courses', nom:'Courses',        c:'#1864AB', tags:[['shop',['supermarket','convenience','greengrocer','butcher','cheese']]]},
+  {id:'sante',   nom:'Santé',          c:'#0B7285', tags:[['amenity',['pharmacy','doctors','hospital','clinic','dentist']]]},
+  {id:'culture', nom:'Culture',        c:'#6741D9', tags:[['tourism',['museum','gallery','attraction']],['amenity',['cinema','theatre','arts_centre','library']],['historic',['monument']]]},
+  {id:'nature',  nom:'Nature',         c:'#2B7A3B', tags:[['leisure',['park','garden']]], named:true},
   {id:'pratique',nom:'Pratique',       c:'#495057', tags:[['amenity',['toilets','drinking_water','atm','bicycle_rental']],['railway',['station']]]},
 ];
+const TYPE_CAT = Object.fromEntries(CATS.flatMap(c => c.tags.flatMap(([, vs]) => vs.map(v => [v, c.id]))));
 const TYPES = {restaurant:'Restaurant',fast_food:'Fast-food',bakery:'Boulangerie',pastry:'Pâtisserie',cafe:'Café',bar:'Bar',pub:'Pub',
   supermarket:'Supermarché',convenience:'Épicerie',greengrocer:'Primeur',butcher:'Boucherie',cheese:'Fromagerie',
   pharmacy:'Pharmacie',doctors:'Médecin',hospital:'Hôpital',clinic:'Clinique',dentist:'Dentiste',
@@ -168,7 +176,7 @@ const TYPES = {restaurant:'Restaurant',fast_food:'Fast-food',bakery:'Boulangerie
   park:'Parc',garden:'Jardin',toilets:'Toilettes publiques',drinking_water:"Fontaine à eau",atm:'Distributeur',bicycle_rental:'Station Vélib',station:'Métro / RER'};
 const CUISINE = {french:'française',italian:'italienne',pizza:'pizza',japanese:'japonaise',sushi:'sushi',chinese:'chinoise',indian:'indienne',
   lebanese:'libanaise',burger:'burgers',kebab:'kebab',thai:'thaï',vietnamese:'vietnamienne',korean:'coréenne',moroccan:'marocaine',
-  mexican:'mexicaine',crepe:'crêpes',african:'africaine',greek:'grecque',turkish:'turque',asian:'asiatique',sandwich:'sandwichs',vegan:'vegan'};
+  mexican:'mexicaine',crepe:'crêpes',african:'africaine',greek:'grecque',turkish:'turque',asian:'asiatique',sandwich:'sandwichs',vegan:'vegan',french_tacos:'tacos',bistro:'bistrot',coffee_shop:'café',bubble_tea:'bubble tea'};
 
 // ---------- Outils ----------
 const $ = s => document.querySelector(s);
@@ -190,18 +198,25 @@ let favMode = false, lieux = [], notes = {}, cache = new Map(), reqId = 0;
 let favoris = store.get('alentour.favoris', {});
 
 // ---------- Carte ----------
-const map = L.map('map', {zoomControl: true}).setView(PARIS, 16);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
+// Zoom fluide : pas de zoom fins, molette douce, déplacements animés (flyTo).
+const map = L.map('map', {zoomControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 100, wheelDebounceTime: 25,
+  inertia: true, inertiaDeceleration: 2500, zoomAnimation: true, fadeAnimation: true, markerZoomAnimation: true}).setView(PARIS, 16);
+const vol = (cible, opts = {}) => matchMedia('(prefers-reduced-motion: reduce)').matches
+  ? (cible.getNorthEast ? map.fitBounds(cible, opts) : map.setView(cible, opts.zoom ?? map.getZoom()))
+  : (cible.getNorthEast ? map.flyToBounds(cible, {duration: .8, ...opts}) : map.flyTo(cible, opts.zoom ?? map.getZoom(), {duration: .7}));
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, updateWhenZooming: false, keepBuffer: 4,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-const calque = L.layerGroup().addTo(map);
+const calque = L.markerClusterGroup({showCoverageOnHover: false, maxClusterRadius: 35, disableClusteringAtZoom: 17, chunkedLoading: true,
+  spiderfyOnMaxZoom: true, animate: true, iconCreateFunction: g => L.divIcon({className: 'cluster', html: `<div>${g.getChildCount()}</div>`, iconSize: [40, 40]})}).addTo(map);
+const pin = c => L.divIcon({className: 'pin', html: `<i style="--c:${c}"></i>`, iconSize: [20, 20], iconAnchor: [10, 10]});
 const moi = L.circleMarker(PARIS, {radius: 9, color: '#fff', weight: 3, fillColor: '#1C7ED6', fillOpacity: 1}).addTo(map).bindTooltip('Toi');
 const cercle = L.circle(PARIS, {radius: rayon, color: '#0B5E4A', weight: 2, fillOpacity: .05, interactive: false}).addTo(map);
 map.on('click', e => placer([e.latlng.lat, e.latlng.lng], 'Point choisi sur la carte'));
 
 function placer(p, pourquoi) {
   point = p; moi.setLatLng(p); cercle.setLatLng(p);
-  map.fitBounds(cercle.getBounds(), {padding: [20, 20]});
+  vol(cercle.getBounds(), {padding: [20, 20]});
   info(pourquoi);
   chercher();
 }
@@ -223,7 +238,7 @@ filters.addEventListener('click', e => {
 });
 $('#rayon').addEventListener('change', e => {
   rayon = +e.target.value; store.set('alentour.rayon', rayon);
-  cercle.setRadius(rayon); map.fitBounds(cercle.getBounds(), {padding: [20, 20]});
+  cercle.setRadius(rayon); vol(cercle.getBounds(), {padding: [20, 20]});
   chercher();
 });
 
@@ -244,36 +259,70 @@ async function overpass(q) {
   throw derniere;
 }
 
+// Lieux préparés chaque semaine par GitHub (data/t/<tuile>.json), sinon Overpass en direct.
+let meta;
+const tuilesCache = new Map();
+async function getMeta() {
+  if (meta === undefined) { try { const r = await fetch('data/meta.json', {cache: 'no-cache'}); meta = r.ok ? await r.json() : null; } catch { meta = null; } }
+  return meta;
+}
+const OSM_TYPE = {n: 'node', w: 'way', r: 'relation'};
+function versLieu([oid, lat, lon, type, nom, x = {}]) {
+  const tags = {'addr:full': x.a, opening_hours: x.h, phone: x.p, website: x.w, cuisine: x.c, wheelchair: x.r ? 'yes' : undefined, fee: x.g ? 'no' : undefined, ref: x.f};
+  for (const k in tags) if (tags[k] === undefined) delete tags[k];
+  return {id: `${OSM_TYPE[oid[0]]}-${oid.slice(1)}`, cat: TYPE_CAT[type], type, nom: nom || TYPES[type], pos: [lat, lon], tags};
+}
+function tuile(k) {
+  if (!tuilesCache.has(k)) tuilesCache.set(k, fetch(`data/t/${k}.json`)
+    .then(r => r.ok ? r.json() : r.status === 404 ? [] : Promise.reject(new Error('HTTP ' + r.status)))
+    .then(rows => rows.map(versLieu).filter(l => l.cat))
+    .catch(e => { tuilesCache.delete(k); throw e; }));
+  return tuilesCache.get(k);
+}
+async function depuisTuiles() {
+  const m = await getMeta(); if (!m) return null;
+  const [s, w, n, e] = m.bbox, [la, lo] = point;
+  if (la < s || la > n || lo < w || lo > e) return null;
+  const dLat = rayon / 111320, dLon = rayon / (111320 * Math.cos(la * Math.PI / 180)), cles = [];
+  for (let i = Math.floor((la - dLat) * 100); i <= Math.floor((la + dLat) * 100); i++)
+    for (let j = Math.floor((lo - dLon) * 100); j <= Math.floor((lo + dLon) * 100); j++) cles.push(`${i}_${j}`);
+  return (await Promise.all(cles.map(tuile))).flat();
+}
+
+async function enDirect(cats) {
+  const cle = `${cats.map(c => c.id)}|${point[0].toFixed(4)},${point[1].toFixed(4)}|${rayon}`;
+  if (cache.has(cle)) return cache.get(cle);
+  const a = `(around:${rayon},${point[0]},${point[1]})`;
+  const parts = cats.flatMap(c => c.tags.map(([k, vs]) => `nwr["${k}"~"^(${vs.join('|')})$"]${c.named ? '["name"]' : ''}${a};`));
+  const els = await overpass(`[out:json][timeout:25];(${parts.join('')});out center tags 600;`);
+  const res = els.map(e => {
+    const t = e.tags || {}, cat = catDe(t); if (!cat) return null;
+    const pos = e.type === 'node' ? [e.lat, e.lon] : e.center ? [e.center.lat, e.center.lon] : null; if (!pos) return null;
+    const type = typeDe(t, cat);
+    return {id: `${e.type}-${e.id}`, cat: cat.id, type, nom: t.name || TYPES[type], pos, tags: t};
+  }).filter(Boolean);
+  cache.set(cle, res);
+  return res;
+}
+
 async function chercher() {
   if (favMode) return afficher();
   const cats = CATS.filter(c => actives.has(c.id));
   if (!cats.length) { lieux = []; info('Choisis au moins un type d\'endroit en haut.'); return afficher(); }
   const id = ++reqId;
-  const cle = `${cats.map(c => c.id)}|${point[0].toFixed(4)},${point[1].toFixed(4)}|${rayon}`;
   info('Recherche autour de toi…');
   try {
-    let res = cache.get(cle);
-    if (!res) {
-      const a = `(around:${rayon},${point[0]},${point[1]})`;
-      const parts = cats.flatMap(c => c.tags.map(([k, vs]) => `nwr["${k}"~"^(${vs.join('|')})$"]${c.named ? '["name"]' : ''}${a};`));
-      const els = await overpass(`[out:json][timeout:25];(${parts.join('')});out center tags 600;`);
-      res = els.map(e => {
-        const t = e.tags || {}, cat = catDe(t); if (!cat) return null;
-        const pos = e.type === 'node' ? [e.lat, e.lon] : e.center ? [e.center.lat, e.center.lon] : null; if (!pos) return null;
-        const type = typeDe(t, cat);
-        return {id: `${e.type}-${e.id}`, cat: cat.id, type, nom: t.name || TYPES[type], pos, tags: t};
-      }).filter(Boolean);
-      if (actives.has('pratique')) res = await avecVelib(res);
-      cache.set(cle, res);
-    }
+    let res = await depuisTuiles().catch(e => { console.warn('Tuiles indisponibles', e); return null; });
+    if (!res) res = await enDirect(cats);
+    if (actives.has('pratique')) res = await avecVelib(res);
     if (id !== reqId) return;
     lieux = res;
-    afficher();
-    chargerNotes(lieux.slice(0, 60).map(l => l.id));
+    const visibles = afficher();
+    chargerNotes(visibles.slice(0, 60).map(l => l.id));
   } catch (e) {
     if (id !== reqId) return;
     console.warn(e);
-    info('Impossible de charger les lieux (serveur OpenStreetMap occupé). Réessaie dans un instant.', true);
+    info('Impossible de charger les lieux pour le moment. Réessaie dans un instant.', true);
   }
 }
 
@@ -296,6 +345,7 @@ async function avecVelib(res) {
 }
 
 // ---------- Affichage ----------
+let signature = '', marqueurs = new Map();
 function afficher() {
   let liste;
   if (favMode) {
@@ -307,24 +357,37 @@ function afficher() {
       info(liste.length ? `${liste.length} endroit${liste.length > 1 ? 's' : ''} à moins de ${fmtD(rayon)}` : `Rien trouvé à moins de ${fmtD(rayon)}. Agrandis le rayon ou change de filtre.`);
   }
   liste = liste.map(l => ({...l, d: dist(point, l.pos)})).sort((a, b) => a.d - b.d);
-  calque.clearLayers();
+  // Marqueurs : reconstruits seulement si la sélection a changé (zoom et notes ne les recréent pas).
+  const sig = liste.map(l => l.id).join();
+  if (sig !== signature) {
+    signature = sig; marqueurs = new Map();
+    const ms = liste.map(l => {
+      const cat = CATS.find(c => c.id === l.cat) || CATS[6];
+      const m = L.marker(l.pos, {icon: pin(cat.c), title: l.nom, riseOnHover: true});
+      m.on('click', () => ouvrir(l));
+      marqueurs.set(l.id, m);
+      return m;
+    });
+    calque.clearLayers(); calque.addLayers(ms);
+  }
   const ul = $('#list');
   ul.innerHTML = '';
   if (!liste.length) ul.innerHTML = '<li class="vide">Aucun endroit à afficher.</li>';
-  for (const l of liste) {
+  for (const l of liste.slice(0, MAX_LISTE)) {
     const cat = CATS.find(c => c.id === l.cat) || CATS[6];
-    const m = L.circleMarker(l.pos, {radius: 7, color: '#fff', weight: 2, fillColor: cat.c, fillOpacity: .95}).addTo(calque);
-    m.bindTooltip(esc(l.nom)); m.on('click', () => ouvrir(l));
     const li = document.createElement('li');
     const n = notes[l.id];
     const sous = l.velib ? `🚲 ${l.velib.meca} · ⚡ ${l.velib.elec} · ${l.velib.places} places` : TYPES[l.type] + (l.tags.cuisine ? ' · ' + (CUISINE[l.tags.cuisine.split(';')[0]] || l.tags.cuisine.split(';')[0]) : '');
     li.innerHTML = `<button type="button" style="--c:${cat.c}"><i></i><b>${esc(l.nom)}</b><span class="d">${fmtD(l.d)}</span>
       <small>${esc(sous)}${n && n.nb ? ' · ' + fmtNote(n.nb, n.total) : ''}</small><span class="w">${fmtW(l.d)}</span></button>`;
-    li.firstChild.addEventListener('click', () => { map.panTo(l.pos); ouvrir(l); });
-    li.addEventListener('mouseenter', () => m.setStyle({radius: 11}));
-    li.addEventListener('mouseleave', () => m.setStyle({radius: 7}));
+    li.firstChild.addEventListener('click', () => { vol(l.pos, {zoom: Math.max(map.getZoom(), 17)}); ouvrir(l); });
+    const allume = on => marqueurs.get(l.id)?.getElement()?.classList.toggle('on', on);
+    li.addEventListener('mouseenter', () => allume(true));
+    li.addEventListener('mouseleave', () => allume(false));
     ul.append(li);
   }
+  if (liste.length > MAX_LISTE) ul.insertAdjacentHTML('beforeend', `<li class="plus">+ ${liste.length - MAX_LISTE} autres sur la carte. Réduis le rayon pour les voir dans la liste.</li>`);
+  return liste;
 }
 
 // ---------- Position ----------
@@ -383,7 +446,7 @@ function ouvrir(l) {
   $('#fNom').textContent = l.nom;
   $('#fType').innerHTML = `<span style="color:${cat?.c}">●</span> ${esc(TYPES[l.type] || '')} · ${fmtD(dist(point, l.pos))} · ${fmtW(dist(point, l.pos))}`;
   const rows = [];
-  const adr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const adr = t['addr:full'] || [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   if (adr) rows.push(['Adresse', esc(adr)]);
   if (l.velib) rows.push(['Vélos', `${l.velib.meca} mécaniques · ${l.velib.elec} électriques<br>${l.velib.places} places libres${l.velib.ouverte ? '' : ' · <b>station fermée</b>'}`]);
   if (t.cuisine) rows.push(['Cuisine', esc(t.cuisine.split(';').map(c => CUISINE[c] || c).join(', '))]);

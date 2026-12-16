@@ -4,7 +4,7 @@ Ce qu'il y a autour de toi à Paris : carte, filtres par type d'endroit, distanc
 Site statique (GitHub Pages). Lieux : OpenStreetMap (Overpass). Adresses : Géoplateforme IGN. Vélib : open data Vélib' Métropole. Avis : Firebase (Firestore + connexion anonyme).
 
 ## Mise en route
-1. GitHub : Settings > Pages > Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
+1. GitHub : Settings > Pages > Source « GitHub Actions ». Le workflow `.github/workflows/pages.yml` prépare les lieux de Paris (`scripts/lieux.mjs`, tuiles JSON dans `data/`) et publie le site à chaque modification de `main` et chaque lundi.
 2. Firebase : créer un projet « alentour », activer Firestore (europe-west1) et Authentication > Anonyme, ajouter une appli Web.
 3. Coller le `firebaseConfig` dans `config.js`.
 4. Firestore > Règles : coller le contenu de `firestore.rules` et publier.
