@@ -125,6 +125,23 @@ h3{margin:8px 0 0;font:700 19px/1.2 var(--hf)}
 .pin.on i{transform:scale(1.5)}
 .cluster div{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0B5E4A;border:3px solid #0B5E4A;font:800 14px/1 var(--hf);box-shadow:0 2px 6px #0004}
 .plus{padding:10px 14px;color:var(--mute);font-size:13px;text-align:center}
+#fPhotos{display:flex;gap:8px;overflow-x:auto;margin:0 -22px;padding:0 22px;scrollbar-width:thin}
+#fPhotos:empty{display:none}
+#fPhotos figure{margin:0;flex:none;position:relative;border-radius:14px;overflow:hidden;background:var(--chip)}
+#fPhotos img{display:block;height:190px;width:auto;max-width:300px;object-fit:cover}
+#fPhotos figcaption{position:absolute;left:0;right:0;bottom:0;padding:14px 8px 5px;font-size:11px;color:#fff;background:linear-gradient(#0000,#000a);display:flex;gap:6px;align-items:end;justify-content:space-between}
+#fPhotos figcaption a{color:#fff}
+#fPhotos figcaption button{background:#000a;color:#fff;border:0;border-radius:8px;padding:3px 8px;font-size:11px}
+.photoAdd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.photoAdd input{display:none}
+.lien{font-size:13px;color:var(--mute);align-self:center}
+.lien a{color:inherit}
+#list .retour{display:block;width:100%;text-align:start;background:var(--chip);border:0;border-radius:12px;padding:10px 12px;font-weight:700;margin-bottom:6px}
+.etape{display:flex;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.etape:hover{background:var(--chip)}
+.etape b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#1C7ED6;color:#fff;font-size:13px}
+.etape span{flex:1}
+.etape small{color:var(--mute);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -152,10 +169,17 @@ h3{margin:8px 0 0;font:700 19px/1.2 var(--hf)}
     <button class="x" type="button" aria-label="Fermer" data-close>×</button>
   </div>
   <div class="fb">
+    <div id="fPhotos"></div>
     <dl class="rows" id="fRows"></dl>
     <div class="acts">
-      <a class="btn" id="fGo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"/></svg>Y aller</a>
+      <button class="btn" id="fGo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"/></svg>Itinéraire à pied</button>
       <button class="btn alt" id="fFav" type="button">☆ Favori</button>
+      <span class="lien">ou <a id="fGmaps" target="_blank" rel="noopener">Google Maps</a></span>
+    </div>
+    <div class="photoAdd" id="photoAdd" hidden>
+      <label class="btn alt" for="photoFichier">📷 Ajouter ma photo</label>
+      <input id="photoFichier" type="file" accept="image/*">
+      <span class="msg" id="photoMsg" role="status"></span>
     </div>
     <h3>Avis</h3>
     <div id="avisResume"></div>
@@ -184,14 +208,16 @@ const PARIS = [48.8589, 2.3470];              // Châtelet
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']; // secours si les fichiers préparés manquent
 const MAX_LISTE = 150; // la liste montre les plus proches ; la carte montre tout
 const GEOCODE = 'https://data.geopf.fr/geocodage/search';
-const VELIB = 'https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/';
+const VELIB = 'https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/velib-disponibilite-en-temps-reel/records';
+const ROUTE = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
 const FB = 'https://www.gstatic.com/firebasejs/13.5.1/';
 
 // Catégories : [clé OSM, valeurs]
 const CATS = [
   {id:'manger',  nom:'Manger',         c:'#C2410C', tags:[['amenity',['restaurant','fast_food']],['shop',['bakery','pastry']]]},
   {id:'boire',   nom:'Boire un verre', c:'#C2255C', tags:[['amenity',['cafe','bar','pub']]]},
-  {id:'courses', nom:'Courses',        c:'#1864AB', tags:[['shop',['supermarket','convenience','greengrocer','butcher','cheese']]]},
+  {id:'shopping',nom:'Shopping',       c:'#8F5B00', tags:[['shop',['clothes','shoes','bag','jewelry','books','stationery','newsagent','tobacco','florist','optician','electronics','mobile_phone','computer','cosmetics','perfumery','beauty','hairdresser','chemist','hardware','doityourself','department_store','mall','gift','toys','sports','furniture','interior_decoration','variety_store','second_hand','music','pet','bicycle']]]},
+  {id:'courses', nom:'Courses',        c:'#1864AB', tags:[['shop',['supermarket','convenience','greengrocer','butcher','cheese','wine','chocolate','confectionery','tea','coffee','deli']]]},
   {id:'sante',   nom:'Santé',          c:'#0B7285', tags:[['amenity',['pharmacy','doctors','hospital','clinic','dentist']]]},
   {id:'culture', nom:'Culture',        c:'#6741D9', tags:[['tourism',['museum','gallery','attraction']],['amenity',['cinema','theatre','arts_centre','library']],['historic',['monument']]]},
   {id:'nature',  nom:'Nature',         c:'#2B7A3B', tags:[['leisure',['park','garden']]], named:true},
@@ -199,7 +225,11 @@ const CATS = [
 ];
 const TYPE_CAT = Object.fromEntries(CATS.flatMap(c => c.tags.flatMap(([, vs]) => vs.map(v => [v, c.id]))));
 const TYPES = {restaurant:'Restaurant',fast_food:'Fast-food',bakery:'Boulangerie',pastry:'Pâtisserie',cafe:'Café',bar:'Bar',pub:'Pub',
-  supermarket:'Supermarché',convenience:'Épicerie',greengrocer:'Primeur',butcher:'Boucherie',cheese:'Fromagerie',
+  supermarket:'Supermarché',convenience:'Épicerie',greengrocer:'Primeur',butcher:'Boucherie',cheese:'Fromagerie',wine:'Caviste',chocolate:'Chocolatier',confectionery:'Confiserie',tea:'Thé',coffee:'Torréfacteur',deli:'Traiteur',
+  clothes:'Vêtements',shoes:'Chaussures',bag:'Maroquinerie',jewelry:'Bijouterie',books:'Librairie',stationery:'Papeterie',newsagent:'Presse',tobacco:'Tabac',florist:'Fleuriste',optician:'Opticien',
+  electronics:'Électronique',mobile_phone:'Téléphonie',computer:'Informatique',cosmetics:'Cosmétiques',perfumery:'Parfumerie',beauty:'Institut de beauté',hairdresser:'Coiffeur',chemist:'Droguerie',
+  hardware:'Quincaillerie',doityourself:'Bricolage',department_store:'Grand magasin',mall:'Centre commercial',gift:'Cadeaux',toys:'Jouets',sports:'Sport',furniture:'Meubles',interior_decoration:'Déco',
+  variety_store:'Bazar',second_hand:'Seconde main',music:'Musique',pet:'Animalerie',bicycle:'Vélos',
   pharmacy:'Pharmacie',doctors:'Médecin',hospital:'Hôpital',clinic:'Clinique',dentist:'Dentiste',
   museum:'Musée',gallery:'Galerie',attraction:'À voir',cinema:'Cinéma',theatre:'Théâtre',arts_centre:'Centre culturel',library:'Bibliothèque',monument:'Monument',
   park:'Parc',garden:'Jardin',toilets:'Toilettes publiques',drinking_water:"Fontaine à eau",atm:'Distributeur',bicycle_rental:'Station Vélib',station:'Métro / RER'};
@@ -297,7 +327,7 @@ async function getMeta() {
 }
 const OSM_TYPE = {n: 'node', w: 'way', r: 'relation'};
 function versLieu([oid, lat, lon, type, nom, x = {}]) {
-  const tags = {'addr:full': x.a, opening_hours: x.h, phone: x.p, website: x.w, cuisine: x.c, wheelchair: x.r ? 'yes' : undefined, fee: x.g ? 'no' : undefined, ref: x.f};
+  const tags = {'addr:full': x.a, opening_hours: x.h, phone: x.p, website: x.w, cuisine: x.c, wheelchair: x.r ? 'yes' : undefined, fee: x.g ? 'no' : undefined, ref: x.f, image: x.i, wikidata: x.q};
   for (const k in tags) if (tags[k] === undefined) delete tags[k];
   return {id: `${OSM_TYPE[oid[0]]}-${oid.slice(1)}`, cat: TYPE_CAT[type], type, nom: nom || TYPES[type], pos: [lat, lon], tags};
 }
@@ -359,23 +389,24 @@ async function chercher() {
 let velibCache = null;
 async function avecVelib(res) {
   try {
-    if (!velibCache || Date.now() - velibCache.t > 60000) {
-      const [inf, st] = await Promise.all(['station_information.json', 'station_status.json'].map(f => fetch(VELIB + f).then(r => r.json())));
-      const etat = Object.fromEntries(st.data.stations.map(s => [s.station_id, s]));
-      velibCache = {t: Date.now(), stations: inf.data.stations.map(s => ({...s, etat: etat[s.station_id]}))};
+    const cle = `${point[0].toFixed(4)},${point[1].toFixed(4)},${rayon}`;
+    if (!velibCache || velibCache.cle !== cle || Date.now() - velibCache.t > 60000) {
+      const where = `within_distance(coordonnees_geo, geom'POINT(${point[1]} ${point[0]})', ${rayon}m)`;
+      const j = await (await fetch(`${VELIB}?where=${encodeURIComponent(where)}&limit=100`)).json();
+      velibCache = {cle, t: Date.now(), stations: j.results || []};
     }
-    const proches = velibCache.stations.filter(s => dist(point, [s.lat, s.lon]) <= rayon).map(s => {
-      const e = s.etat || {}, types = Object.assign({}, ...(e.num_bikes_available_types || []));
-      return {id: `velib-${s.station_id}`, cat: 'pratique', type: 'bicycle_rental', nom: `Vélib · ${s.name}`, pos: [s.lat, s.lon], tags: {},
-        velib: {meca: types.mechanical ?? 0, elec: types.ebike ?? 0, places: e.num_docks_available ?? 0, ouverte: e.is_renting === 1}};
-    });
-    return res.filter(l => l.type !== 'bicycle_rental').concat(proches);
+    const proches = velibCache.stations.filter(s => s.coordonnees_geo).map(s => ({
+      id: `velib-${String(s.stationcode).replace(/[^0-9A-Za-z]/g, '')}`, cat: 'pratique', type: 'bicycle_rental', nom: `Vélib · ${s.name}`,
+      pos: [s.coordonnees_geo.lat, s.coordonnees_geo.lon], tags: {},
+      velib: {meca: s.mechanical ?? 0, elec: s.ebike ?? 0, places: s.numdocksavailable ?? 0, ouverte: s.is_renting === 'OUI'}}));
+    return proches.length ? res.filter(l => l.type !== 'bicycle_rental').concat(proches) : res;
   } catch (e) { console.warn('Vélib indisponible', e); return res; }
 }
 
 // ---------- Affichage ----------
 let signature = '', marqueurs = new Map();
 function afficher() {
+  if (route) quitterItineraire(false);
   let liste;
   if (favMode) {
     liste = Object.values(favoris);
@@ -391,7 +422,7 @@ function afficher() {
   if (sig !== signature) {
     signature = sig; marqueurs = new Map();
     const ms = liste.map(l => {
-      const cat = CATS.find(c => c.id === l.cat) || CATS[6];
+      const cat = CATS.find(c => c.id === l.cat) || CATS.at(-1);
       const m = L.marker(l.pos, {icon: pin(cat.c), title: l.nom, riseOnHover: true});
       m.on('click', () => ouvrir(l));
       marqueurs.set(l.id, m);
@@ -403,7 +434,7 @@ function afficher() {
   ul.innerHTML = '';
   if (!liste.length) ul.innerHTML = '<li class="vide">Aucun endroit à afficher.</li>';
   for (const l of liste.slice(0, MAX_LISTE)) {
-    const cat = CATS.find(c => c.id === l.cat) || CATS[6];
+    const cat = CATS.find(c => c.id === l.cat) || CATS.at(-1);
     const li = document.createElement('li');
     const n = notes[l.id];
     const sous = l.velib ? `🚲 ${l.velib.meca} · ⚡ ${l.velib.elec} · ${l.velib.places} places` : TYPES[l.type] + (l.tags.cuisine ? ' · ' + (CUISINE[l.tags.cuisine.split(';')[0]] || l.tags.cuisine.split(';')[0]) : '');
@@ -487,11 +518,118 @@ function ouvrir(l) {
   if (t.wheelchair === 'yes') rows.push(['Accès', 'Accessible en fauteuil roulant']);
   if (t.fee === 'no' && l.type === 'toilets') rows.push(['Prix', 'Gratuit']);
   $('#fRows').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') || '<dt>Infos</dt><dd>Pas d\'autres infos pour ce lieu.</dd>';
-  $('#fGo').href = `https://www.google.com/maps/dir/?api=1&destination=${l.pos[0]},${l.pos[1]}&travelmode=walking`;
+  $('#fGmaps').href = `https://www.google.com/maps/dir/?api=1&destination=${l.pos[0]},${l.pos[1]}&travelmode=walking`;
+  photos(l);
   majFav();
   fiche.showModal();
   avis(l);
 }
+
+$('#fGo').addEventListener('click', () => { const l = courant; fiche.close(); itineraire(l); });
+
+// ---------- Itinéraire à pied (OSRM, serveur OpenStreetMap FOSSGIS) ----------
+let route = null;
+const SENS = {left: 'à gauche', right: 'à droite', 'slight left': 'légèrement à gauche', 'slight right': 'légèrement à droite',
+  'sharp left': 'franchement à gauche', 'sharp right': 'franchement à droite', straight: 'tout droit', uturn: 'demi-tour'};
+function consigne(st) {
+  const m = st.maneuver, sur = st.name ? ` sur ${st.name}` : '', sens = SENS[m.modifier] || '';
+  if (m.type === 'depart') return `Pars${sur}`;
+  if (m.type === 'arrive') return 'Tu es arrivé';
+  if (m.type === 'roundabout' || m.type === 'rotary') return `Au rond-point, prends la ${m.exit || 1}ᵉ sortie${sur}`;
+  if (m.modifier === 'straight' || m.type === 'new name' || m.type === 'continue') return `Continue tout droit${sur}`;
+  if (m.modifier === 'uturn') return `Fais demi-tour${sur}`;
+  return `Tourne ${sens}${sur}`.trim();
+}
+const fmtT = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)}`;
+async function itineraire(l) {
+  quitterItineraire(false);
+  info('Calcul de l\'itinéraire à pied…');
+  try {
+    const r = await fetch(`${ROUTE}${point[1]},${point[0]};${l.pos[1]},${l.pos[0]}?overview=full&geometries=geojson&steps=true`);
+    const j = await r.json();
+    const rt = j.routes?.[0]; if (!rt) throw new Error(j.code || 'pas de route');
+    const ligne = L.geoJSON(rt.geometry, {style: {color: '#1C7ED6', weight: 7, opacity: .9, lineCap: 'round'}, interactive: false});
+    const fin = L.marker(l.pos, {icon: pin((CATS.find(c => c.id === l.cat) || CATS.at(-1)).c), zIndexOffset: 1000});
+    route = L.layerGroup([ligne, fin]).addTo(map);
+    map.removeLayer(calque);
+    vol(ligne.getBounds(), {padding: [40, 40]});
+    info(`À pied vers ${l.nom} : ${fmtT(rt.duration)} · ${fmtD(rt.distance)}`);
+    const steps = rt.legs[0].steps;
+    const ul = $('#list');
+    ul.innerHTML = '<li><button class="retour" type="button">← Retour aux résultats</button></li>' + steps.map((st, i) =>
+      `<li class="etape" data-i="${i}"><b>${i + 1}</b><span>${esc(consigne(st))}</span><small>${st.distance ? fmtD(st.distance) : ''}</small></li>`).join('');
+    ul.querySelector('.retour').addEventListener('click', () => quitterItineraire(true));
+    ul.querySelectorAll('.etape').forEach(e => e.addEventListener('click', () => {
+      const [lo, la] = steps[e.dataset.i].maneuver.location; vol([la, lo], {zoom: 18});
+    }));
+  } catch (e) {
+    console.warn(e);
+    info('Itinéraire indisponible pour le moment. Essaie « Google Maps » dans la fiche.', true);
+  }
+}
+function quitterItineraire(reafficher) {
+  if (!route) return;
+  map.removeLayer(route); route = null; map.addLayer(calque);
+  if (reafficher) { info(''); afficher(); vol(cercle.getBounds(), {padding: [20, 20]}); }
+}
+
+// ---------- Photos : Wikimedia Commons (gratuit) + photos des utilisateurs ----------
+const commons = f => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.replace(/^File:/, ''))}?width=640`;
+async function photoWiki(t) {
+  let f = t.wikimedia_commons || t.image || '';
+  const m = f.match(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/); if (m) f = decodeURIComponent(m[1]);
+  if (f.startsWith('File:')) return {src: commons(f), page: `https://commons.wikimedia.org/wiki/${encodeURIComponent(f)}`};
+  if (/^https:\/\/.+\.(jpe?g|png|webp)$/i.test(f)) return {src: f, page: f};
+  if (/^Q\d+$/.test(t.wikidata || '')) {
+    const j = await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${t.wikidata}&property=P18&format=json&origin=*`)).json();
+    const nom = j.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+    if (nom) return {src: commons(nom), page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(nom)}`};
+  }
+  return null;
+}
+async function photos(l) {
+  const box = $('#fPhotos'); box.innerHTML = ''; $('#photoMsg').textContent = '';
+  $('#photoAdd').hidden = !actif();
+  const ajoute = html => { if (courant === l) box.insertAdjacentHTML('beforeend', html); };
+  photoWiki(l.tags).then(p => p && ajoute(`<figure><img src="${esc(p.src)}" alt="Photo de ${esc(l.nom)}" loading="lazy"><figcaption><a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></figcaption></figure>`)).catch(e => console.warn(e));
+  if (!actif()) return;
+  try {
+    const {fs, db} = await base();
+    const moi = await uid().catch(() => null);
+    const snap = await fs.getDocs(fs.query(fs.collection(db, 'lieux', l.id, 'photos'), fs.orderBy('t', 'desc'), fs.limit(6)));
+    snap.forEach(d => { const p = d.data(); ajoute(`<figure><img src="${p.img}" alt="Photo de ${esc(l.nom)} par ${esc(p.pseudo)}" loading="lazy"><figcaption><span>📷 ${esc(p.pseudo)}</span>${d.id === moi ? '<button type="button" data-retirer>Retirer</button>' : ''}</figcaption></figure>`); });
+    box.querySelector('[data-retirer]')?.addEventListener('click', async () => {
+      try { await fs.deleteDoc(fs.doc(db, 'lieux', l.id, 'photos', await uid())); photos(l); } catch (e) { console.warn(e); $('#photoMsg').textContent = 'Impossible de retirer la photo.'; }
+    });
+  } catch (e) { console.warn('Photos indisponibles', e); }
+}
+// Réduit la photo (1024 px max, JPEG) pour qu'elle tienne dans la base gratuite.
+async function compresser(fichier) {
+  const img = await createImageBitmap(fichier);
+  for (const [cote, q] of [[1024, .72], [800, .62], [640, .55]]) {
+    const k = Math.min(1, cote / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', q);
+    if (url.length < 250000) return url;
+  }
+  throw new Error('photo trop lourde');
+}
+$('#photoFichier').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const l = courant, m = $('#photoMsg');
+  const pseudo = ($('#avisPseudo').value.trim() || store.get('alentour.pseudo', '')).trim();
+  if (pseudo.length < 2) { m.textContent = 'Écris d\'abord ton pseudo dans le formulaire d\'avis, en dessous.'; return; }
+  store.set('alentour.pseudo', pseudo);
+  m.textContent = 'Envoi de la photo…';
+  try {
+    const img = await compresser(f);
+    const {fs, db} = await base();
+    await fs.setDoc(fs.doc(db, 'lieux', l.id, 'photos', await uid()), {img, pseudo, t: Date.now()});
+    m.textContent = 'Merci, ta photo est en ligne ✔';
+    photos(l); m.textContent = 'Merci, ta photo est en ligne ✔';
+  } catch (err) { console.warn(err); m.textContent = 'Envoi impossible. Essaie une autre photo.'; }
+});
 
 // ---------- Favoris ----------
 function majFav() { const on = !!favoris[courant.id]; $('#fFav').textContent = on ? '★ Dans mes favoris' : '☆ Favori'; $('#fFav').setAttribute('aria-pressed', on); }
@@ -522,7 +660,7 @@ async function chargerNotes(ids) {
       const snap = await fs.getDocs(fs.query(fs.collection(db, 'lieux'), fs.where(fs.documentId(), 'in', ids.slice(i, i + 30))));
       snap.forEach(d => notes[d.id] = d.data());
     }
-    afficher();
+    if (!route) afficher();
   } catch (e) { console.warn('Notes indisponibles', e); }
 }
 

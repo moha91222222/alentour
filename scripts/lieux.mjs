@@ -9,7 +9,10 @@ const SERVEURS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.
 // Mêmes types que dans index.html (CATS)
 const TAGS = [
   ['amenity', ['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'pharmacy', 'doctors', 'hospital', 'clinic', 'dentist', 'cinema', 'theatre', 'arts_centre', 'library', 'toilets', 'drinking_water', 'atm', 'bicycle_rental']],
-  ['shop', ['bakery', 'pastry', 'supermarket', 'convenience', 'greengrocer', 'butcher', 'cheese']],
+  ['shop', ['bakery', 'pastry', 'supermarket', 'convenience', 'greengrocer', 'butcher', 'cheese',
+    'clothes', 'shoes', 'bag', 'jewelry', 'books', 'stationery', 'newsagent', 'tobacco', 'florist', 'optician', 'electronics', 'mobile_phone', 'computer',
+    'cosmetics', 'perfumery', 'beauty', 'hairdresser', 'chemist', 'hardware', 'doityourself', 'department_store', 'mall', 'gift', 'toys', 'sports',
+    'furniture', 'interior_decoration', 'variety_store', 'second_hand', 'music', 'pet', 'bicycle', 'wine', 'chocolate', 'confectionery', 'tea', 'coffee', 'deli']],
   ['tourism', ['museum', 'gallery', 'attraction']],
   ['historic', ['monument']],
   ['leisure', ['park', 'garden']],
@@ -39,6 +42,9 @@ export function compacter(elements) {
     if (t.wheelchair === 'yes') x.r = 1;
     if (t.fee === 'no') x.g = 1;
     if (t.ref) x.f = t.ref;
+    const photo = t.wikimedia_commons?.startsWith('File:') ? t.wikimedia_commons : t.image;
+    if (photo) x.i = photo;
+    if (t.wikidata) x.q = t.wikidata;
     const ligne = [e.type[0] + e.id, +lat.toFixed(6), +lon.toFixed(6), type, t.name || ''];
     if (Object.keys(x).length) ligne.push(x);
     (tuiles[tuile(lat, lon)] ||= []).push(ligne);
