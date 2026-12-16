@@ -33,7 +33,7 @@ jobs:
         id: lieux
         run: |
           mkdir -p _site
-          cp index.html config.js _site/
+          cp -r index.html config.js manifest.webmanifest sw.js icons _site/
           telecharger() {
             for u in https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf \
                      https://download.geofabrik.de/europe/france/ile-de-france/ile-de-france-latest.osm.pbf; do

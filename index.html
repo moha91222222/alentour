@@ -6,6 +6,12 @@
 <title>Alentours · ce qu'il y a autour de toi en Île-de-France</title>
 <meta name="description" content="Alentours montre sur une carte d'Île-de-France les endroits utiles autour de toi : restos, cafés, pharmacies, musées, parcs, toilettes, Vélib… avec des filtres, la distance à pied et les avis des utilisateurs.">
 <meta name="theme-color" content="#0B5E4A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Alentours">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z' fill='%230B5E4A'/%3E%3Ccircle cx='24' cy='19' r='9' fill='none' stroke='%23F2B33D' stroke-width='2.5' stroke-dasharray='3 3'/%3E%3Ccircle cx='24' cy='19' r='4.5' fill='%23F2B33D'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
@@ -124,6 +130,12 @@ h3{margin:8px 0 0;font:700 19px/1.2 var(--hf)}
 .pin{filter:drop-shadow(0 1px 2px #0005)}
 .pin.on i{transform:scale(1.5)}
 .cluster div{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0B5E4A;border:3px solid #0B5E4A;font:800 14px/1 var(--hf);box-shadow:0 2px 6px #0004}
+#installer{display:flex;align-items:center;gap:10px;margin:8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--sun) 22%,var(--panel));font-size:14px}
+#installer[hidden]{display:none}
+#installer img{width:36px;height:36px;border-radius:9px;flex:none}
+#installer p{margin:0;flex:1}
+#installer button{border:0;border-radius:10px;min-height:38px;padding:0 12px;font-weight:700;background:var(--acc);color:#fff}
+#installer button.non{background:none;color:var(--mute);padding:0 6px;font-size:20px}
 .plus{padding:10px 14px;color:var(--mute);font-size:13px;text-align:center}
 #fPhotos{display:flex;gap:8px;overflow-x:auto;margin:0 -22px;padding:0 22px;scrollbar-width:thin}
 #fPhotos:empty{display:none}
@@ -158,6 +170,7 @@ h3{margin:8px 0 0;font:700 19px/1.2 var(--hf)}
   <div id="map" aria-label="Carte"></div>
   <section id="panel" aria-label="Résultats">
     <p id="info" role="status">Chargement…</p>
+    <div id="installer" hidden><img src="icons/icon-192.png" alt=""><p id="instTxt"></p><button type="button" id="instOk" hidden>Installer</button><button type="button" class="non" id="instNon" aria-label="Fermer">×</button></div>
     <ul id="list"></ul>
   </section>
 </div>
@@ -740,6 +753,21 @@ $('#avisSuppr').addEventListener('click', async () => {
     afficher();
   } catch (e) { console.warn(e); msg('Suppression impossible. Réessaie.', true); }
 });
+
+// ---------- Appli installable (écran d'accueil) ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+const autonome = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let invite = null;
+function proposer(txt, bouton) {
+  if (autonome || store.get('alentours.installRefus', 0) > Date.now()) return;
+  $('#instTxt').innerHTML = txt; $('#instOk').hidden = !bouton; $('#installer').hidden = false;
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; proposer('<b>Installe Alentours</b> sur ton téléphone, comme une vraie appli.', true); });
+$('#instOk').addEventListener('click', async () => { if (!invite) return; invite.prompt(); await invite.userChoice; invite = null; $('#installer').hidden = true; });
+$('#instNon').addEventListener('click', () => { $('#installer').hidden = true; store.set('alentours.installRefus', Date.now() + 14 * 864e5); });
+addEventListener('appinstalled', () => { $('#installer').hidden = true; });
+if (ios && !autonome) proposer('<b>Installe Alentours</b> : touche le bouton <b>Partager</b> (le carré avec une flèche) puis <b>« Sur l\'écran d\'accueil »</b>.', false);
 
 // ---------- Démarrage ----------
 localiser(true);
