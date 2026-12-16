@@ -1,4 +1,4 @@
-// Configuration Firebase du projet Alentour (alentour-3f8ef). Pas secrète : elle identifie le projet, la sécurité vient de firestore.rules.
+// Configuration Firebase du projet Alentours (alentour-3f8ef). Pas secrète : elle identifie le projet, la sécurité vient de firestore.rules.
 export default {
   apiKey: "AIzaSyDWx99JtACxHjhKGugfKvr8KfLY1ABXRDk",
   authDomain: "alentour-3f8ef.firebaseapp.com",

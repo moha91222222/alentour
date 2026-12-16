@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Alentour · ce qu'il y a autour de toi à Paris</title>
-<meta name="description" content="Alentour montre sur une carte de Paris les endroits utiles autour de toi : restos, cafés, pharmacies, musées, parcs, toilettes, Vélib… avec des filtres, la distance à pied et les avis des utilisateurs.">
+<title>Alentours · ce qu'il y a autour de toi en Île-de-France</title>
+<meta name="description" content="Alentours montre sur une carte d'Île-de-France les endroits utiles autour de toi : restos, cafés, pharmacies, musées, parcs, toilettes, Vélib… avec des filtres, la distance à pied et les avis des utilisateurs.">
 <meta name="theme-color" content="#0B5E4A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z' fill='%230B5E4A'/%3E%3Ccircle cx='24' cy='19' r='9' fill='none' stroke='%23F2B33D' stroke-width='2.5' stroke-dasharray='3 3'/%3E%3Ccircle cx='24' cy='19' r='4.5' fill='%23F2B33D'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* Alentour — identité « Paris au vert » : vert square #0B5E4A, soleil #F2B33D, crème ; Bricolage Grotesque + Figtree */
+/* Alentours — identité « Paris au vert » : vert square #0B5E4A, soleil #F2B33D, crème ; Bricolage Grotesque + Figtree */
 :root{color-scheme:light dark;
 --bg:light-dark(#F7F4EC,#111613);--panel:light-dark(#FFFFFF,#1A201D);--ink:light-dark(#17201C,#E7ECE9);--mute:light-dark(#5A6660,#9DAAA3);
 --line:light-dark(#E4DFD2,#2A332F);--acc:#0B5E4A;--acc2:#084537;--accink:#fff;--sun:#F2B33D;--chip:light-dark(#EFEBE1,#242C28);--err:light-dark(#B42318,#FF8A7A);
@@ -146,7 +146,7 @@ h3{margin:8px 0 0;font:700 19px/1.2 var(--hf)}
 </head>
 <body>
 <header>
-  <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z" fill="#fff"/><circle cx="24" cy="19" r="9" fill="none" stroke="#F2B33D" stroke-width="2.5" stroke-dasharray="3 3"/><circle cx="24" cy="19" r="4.5" fill="#0B5E4A"/></svg><span>Alentour</span></h1>
+  <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z" fill="#fff"/><circle cx="24" cy="19" r="9" fill="none" stroke="#F2B33D" stroke-width="2.5" stroke-dasharray="3 3"/><circle cx="24" cy="19" r="4.5" fill="#0B5E4A"/></svg><span>Alentours</span></h1>
   <form id="search" role="search" autocomplete="off">
     <input id="q" type="search" placeholder="Une adresse, un lieu… (ex. Tour Eiffel)" aria-label="Chercher une adresse ou un lieu à Paris">
     <ul id="sugg"></ul>
@@ -382,7 +382,7 @@ async function chercher() {
     if (id !== reqId) return;
     console.warn(e);
     const hors = meta && (point[0] < meta.bbox[0] || point[0] > meta.bbox[2] || point[1] < meta.bbox[1] || point[1] > meta.bbox[3]);
-    info(hors ? 'Alentour couvre l\'Île-de-France pour l\'instant. Touche la carte ou cherche une adresse en Île-de-France.'
+    info(hors ? 'Alentours couvre l\'Île-de-France pour l\'instant. Touche la carte ou cherche une adresse en Île-de-France.'
       : 'Impossible de charger les lieux pour le moment. Réessaie dans un instant.', true);
   }
 }
@@ -458,7 +458,7 @@ function localiser(auto) {
   info('On cherche ta position…');
   navigator.geolocation.getCurrentPosition(p => {
     const pos = [p.coords.latitude, p.coords.longitude];
-    if (dist(pos, PARIS) > 90000) placer(PARIS, 'Alentour couvre l\'Île-de-France pour l\'instant : on commence à Châtelet. Touche la carte pour changer de point.');
+    if (dist(pos, PARIS) > 90000) placer(PARIS, 'Alentours couvre l\'Île-de-France pour l\'instant : on commence à Châtelet. Touche la carte pour changer de point.');
     else placer(pos, 'Autour de toi');
   }, () => placer(PARIS, 'Position refusée : on commence à Châtelet. Touche la carte ou cherche une adresse.'),
   {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});

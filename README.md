@@ -1,4 +1,4 @@
-# Alentour
+# Alentours
 
 Ce qu'il y a autour de toi en Île-de-France : carte, filtres par type d'endroit, distance à pied, favoris et avis.
 Site statique (GitHub Pages). Lieux : OpenStreetMap (Overpass). Adresses : Géoplateforme IGN. Vélib : open data Vélib' Métropole. Avis : Firebase (Firestore + connexion anonyme).
