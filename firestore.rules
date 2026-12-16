@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function fresh(t) { return t is int && t > request.time.toMillis() - 60000 && t < request.time.toMillis() + 60000; }
+
+    // Un lieu = sa note moyenne (total / nb). Il ne change qu'en même temps que l'avis de la personne connectée.
+    match /lieux/{lieu} {
+      function monAvis() { return /databases/$(database)/documents/lieux/$(lieu)/avis/$(request.auth.uid); }
+      allow read: if true;
+      allow create: if signedIn()
+        && lieu.matches('^(node|way|relation|velib)-[0-9]{1,20}$')
+        && request.resource.data.keys().hasOnly(['nom', 'nb', 'total'])
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 120
+        && !exists(monAvis()) && existsAfter(monAvis())
+        && request.resource.data.nb == 1
+        && request.resource.data.total == getAfter(monAvis()).data.note;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nb', 'total'])
+        && (
+          // nouvel avis
+          (!exists(monAvis()) && existsAfter(monAvis())
+            && request.resource.data.nb == resource.data.nb + 1
+            && request.resource.data.total == resource.data.total + getAfter(monAvis()).data.note)
+          // avis modifié
+          || (exists(monAvis()) && existsAfter(monAvis())
+            && request.resource.data.nb == resource.data.nb
+            && request.resource.data.total == resource.data.total - get(monAvis()).data.note + getAfter(monAvis()).data.note)
+          // avis supprimé
+          || (exists(monAvis()) && !existsAfter(monAvis())
+            && request.resource.data.nb == resource.data.nb - 1
+            && request.resource.data.total == resource.data.total - get(monAvis()).data.note)
+        );
+
+      // Un avis par personne et par lieu (l'id de l'avis = l'id de la personne).
+      match /avis/{u} {
+        function leLieu() { return /databases/$(database)/documents/lieux/$(lieu); }
+        function valide() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['note', 'texte', 'pseudo', 't'])
+            && d.note is int && d.note >= 1 && d.note <= 5
+            && d.texte is string && d.texte.size() <= 300
+            && d.pseudo is string && d.pseudo.size() >= 2 && d.pseudo.size() <= 24
+            && fresh(d.t);
+        }
+        allow read: if true;
+        allow create: if signedIn() && u == request.auth.uid && valide()
+          && existsAfter(leLieu())
+          && getAfter(leLieu()).data.nb == (exists(leLieu()) ? get(leLieu()).data.nb : 0) + 1;
+        allow update: if signedIn() && u == request.auth.uid && valide()
+          && getAfter(leLieu()).data.total == get(leLieu()).data.total - resource.data.note + request.resource.data.note;
+        allow delete: if signedIn() && u == request.auth.uid
+          && getAfter(leLieu()).data.nb == get(leLieu()).data.nb - 1;
+      }
+    }
+  }
+}

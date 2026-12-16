@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alentour · ce qu'il y a autour de toi à Paris</title>
+<meta name="description" content="Alentour montre sur une carte de Paris les endroits utiles autour de toi : restos, cafés, pharmacies, musées, parcs, toilettes, Vélib… avec des filtres, la distance à pied et les avis des utilisateurs.">
+<meta name="theme-color" content="#0B5E4A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z' fill='%230B5E4A'/%3E%3Ccircle cx='24' cy='19' r='6' fill='%23F2B33D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F4EE,#121614);--panel:light-dark(#FFFFFF,#1B211E);--ink:light-dark(#18211D,#E7ECE9);--mute:light-dark(#5E6964,#9BA8A1);
+--line:light-dark(#E2DED3,#2B3430);--acc:#0B5E4A;--accink:#fff;--sun:#F2B33D;--chip:light-dark(#ECE8DE,#252D29);--err:light-dark(#B42318,#FF8A7A)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--acc);color:#fff}
+header h1{margin:0;font-weight:800;font-size:21px;display:flex;align-items:center;gap:6px;letter-spacing:-.3px}
+header h1 svg{width:26px;height:26px}
+#search{flex:1;position:relative;max-width:520px}
+#q{width:100%;border:0;border-radius:999px;padding:10px 16px;font-size:16px;background:#ffffff;color:#18211D}
+#sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:1001;list-style:none;margin:0;padding:6px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px #0003}
+#sugg:empty{display:none}
+#sugg button{width:100%;text-align:start;background:none;border:0;padding:9px 10px;border-radius:10px}
+#sugg button:hover,#sugg button:focus{background:var(--chip)}
+#sugg small{color:var(--mute);display:block}
+#loc{background:#ffffff22;border:1px solid #ffffff55;color:#fff;border-radius:999px;min-height:42px;padding:0 14px;font-weight:700;white-space:nowrap}
+#filters{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none;align-items:center}
+#filters::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 12px;min-height:38px;font-weight:600;display:flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.chip[aria-pressed=true] i{background:#fff}
+#rayon{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 10px;min-height:38px;font-weight:600}
+#main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+#map{min-height:0;z-index:0}
+#panel{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+#info{margin:0;padding:10px 14px;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+#info.err{color:var(--err)}
+#list{list-style:none;margin:0;padding:6px;overflow-y:auto;flex:1}
+#list button{width:100%;text-align:start;background:none;border:0;border-radius:12px;padding:9px 10px;display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;align-items:center}
+#list button:hover,#list li.on button{background:var(--chip)}
+#list i{width:12px;height:12px;border-radius:50%;background:var(--c);grid-row:span 2}
+#list b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .d{font-weight:700;font-size:14px;text-align:end}
+#list small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .w{color:var(--mute);font-size:12px;text-align:end}
+.stars{color:#C98A00;font-weight:700}
+@media(prefers-color-scheme:dark){.stars{color:var(--sun)}}
+.vide{padding:24px 14px;text-align:center;color:var(--mute)}
+@media (max-width:760px){
+  header h1 span{display:none}
+  #loc .t{display:none}
+  #main{grid-template-columns:1fr;grid-template-rows:minmax(0,52fr) minmax(0,48fr)}
+  #panel{border-left:0;border-top:1px solid var(--line)}
+}
+dialog{border:0;border-radius:20px;padding:0;width:min(520px,94vw);max-height:90dvh;background:var(--panel);color:var(--ink);box-shadow:0 24px 70px #0006}
+dialog::backdrop{background:#0b1f19aa}
+.fh{padding:18px 20px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.fh h2{margin:0 40px 2px 0;font-size:22px;font-weight:800;line-height:1.2}
+.fh p{margin:0;color:var(--mute)}
+.x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:var(--chip);font-size:22px;line-height:1}
+.fb{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.rows{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
+.rows dt{color:var(--mute)}
+.rows dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.rows a{color:var(--acc)}
+@media(prefers-color-scheme:dark){.rows a{color:#7FD1B9}}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700;background:var(--acc);color:var(--accink);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.alt{background:var(--chip);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+h3{margin:6px 0 0;font-size:17px}
+#avisResume{color:var(--mute)}
+#avisListe{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+#avisListe li{background:var(--bg);border-radius:12px;padding:10px 12px}
+#avisListe p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#avisListe small{color:var(--mute)}
+#avisForm{display:flex;flex-direction:column;gap:8px;background:var(--bg);border-radius:14px;padding:12px}
+.etoiles{display:flex;gap:2px}
+.etoiles button{background:none;border:0;font-size:30px;line-height:1;padding:2px;color:var(--line);min-width:40px;min-height:40px}
+.etoiles button.on{color:#E0A100}
+#avisForm textarea,#avisForm input{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);font-size:16px}
+#avisForm textarea{min-height:80px;resize:vertical}
+.msg{font-size:14px;color:var(--mute);min-height:1em;margin:0}
+.msg.err{color:var(--err)}
+.leaflet-container{font:inherit}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3C15 3 8 10 8 19c0 12 16 26 16 26s16-14 16-26C40 10 33 3 24 3z" fill="#fff"/><circle cx="24" cy="19" r="6" fill="#F2B33D"/></svg><span>Alentour</span></h1>
+  <form id="search" role="search" autocomplete="off">
+    <input id="q" type="search" placeholder="Une adresse, un lieu… (ex. Tour Eiffel)" aria-label="Chercher une adresse ou un lieu à Paris">
+    <ul id="sugg"></ul>
+  </form>
+  <button id="loc" type="button" title="Me localiser">◎ <span class="t">Ma position</span></button>
+</header>
+<nav id="filters" aria-label="Types d'endroits"></nav>
+<div id="main">
+  <div id="map" aria-label="Carte"></div>
+  <section id="panel" aria-label="Résultats">
+    <p id="info" role="status">Chargement…</p>
+    <ul id="list"></ul>
+  </section>
+</div>
+
+<dialog id="fiche" aria-labelledby="fNom">
+  <div class="fh">
+    <h2 id="fNom"></h2>
+    <p id="fType"></p>
+    <button class="x" type="button" aria-label="Fermer" data-close>×</button>
+  </div>
+  <div class="fb">
+    <dl class="rows" id="fRows"></dl>
+    <div class="acts">
+      <a class="btn" id="fGo" target="_blank" rel="noopener">➜ Y aller</a>
+      <button class="btn alt" id="fFav" type="button">☆ Favori</button>
+    </div>
+    <h3>Avis</h3>
+    <div id="avisResume"></div>
+    <form id="avisForm" hidden>
+      <strong id="avisTitre">Ton avis</strong>
+      <div class="etoiles" role="radiogroup" aria-label="Note sur 5"></div>
+      <textarea id="avisTexte" maxlength="300" placeholder="Un petit commentaire (facultatif, 300 caractères max)"></textarea>
+      <input id="avisPseudo" maxlength="24" placeholder="Ton pseudo">
+      <div class="acts">
+        <button class="btn" id="avisOk" type="submit">Publier</button>
+        <button class="btn alt" id="avisSuppr" type="button" hidden>Supprimer mon avis</button>
+      </div>
+      <p class="msg" id="avisMsg" role="status"></p>
+    </form>
+    <ul id="avisListe"></ul>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module">
+import cfg from './config.js';
+
+// ---------- Réglages ----------
+const PARIS = [48.8589, 2.3470];              // Châtelet
+const OVERPASS = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter'];
+const GEOCODE = 'https://data.geopf.fr/geocodage/search';
+const VELIB = 'https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/';
+const FB = 'https://www.gstatic.com/firebasejs/13.5.1/';
+
+// Catégories : [clé OSM, valeurs]
+const CATS = [
+  {id:'manger',  nom:'Manger',         c:'#D9480F', tags:[['amenity',['restaurant','fast_food']],['shop',['bakery','pastry']]]},
+  {id:'boire',   nom:'Boire un verre', c:'#9C36B5', tags:[['amenity',['cafe','bar','pub']]]},
+  {id:'courses', nom:'Courses',        c:'#1971C2', tags:[['shop',['supermarket','convenience','greengrocer','butcher','cheese']]]},
+  {id:'sante',   nom:'Santé',          c:'#C92A2A', tags:[['amenity',['pharmacy','doctors','hospital','clinic','dentist']]]},
+  {id:'culture', nom:'Culture',        c:'#5F3DC4', tags:[['tourism',['museum','gallery','attraction']],['amenity',['cinema','theatre','arts_centre','library']],['historic',['monument']]]},
+  {id:'nature',  nom:'Nature',         c:'#2B8A3E', tags:[['leisure',['park','garden']]], named:true},
+  {id:'pratique',nom:'Pratique',       c:'#495057', tags:[['amenity',['toilets','drinking_water','atm','bicycle_rental']],['railway',['station']]]},
+];
+const TYPES = {restaurant:'Restaurant',fast_food:'Fast-food',bakery:'Boulangerie',pastry:'Pâtisserie',cafe:'Café',bar:'Bar',pub:'Pub',
+  supermarket:'Supermarché',convenience:'Épicerie',greengrocer:'Primeur',butcher:'Boucherie',cheese:'Fromagerie',
+  pharmacy:'Pharmacie',doctors:'Médecin',hospital:'Hôpital',clinic:'Clinique',dentist:'Dentiste',
+  museum:'Musée',gallery:'Galerie',attraction:'À voir',cinema:'Cinéma',theatre:'Théâtre',arts_centre:'Centre culturel',library:'Bibliothèque',monument:'Monument',
+  park:'Parc',garden:'Jardin',toilets:'Toilettes publiques',drinking_water:"Fontaine à eau",atm:'Distributeur',bicycle_rental:'Station Vélib',station:'Métro / RER'};
+const CUISINE = {french:'française',italian:'italienne',pizza:'pizza',japanese:'japonaise',sushi:'sushi',chinese:'chinoise',indian:'indienne',
+  lebanese:'libanaise',burger:'burgers',kebab:'kebab',thai:'thaï',vietnamese:'vietnamienne',korean:'coréenne',moroccan:'marocaine',
+  mexican:'mexicaine',crepe:'crêpes',african:'africaine',greek:'grecque',turkish:'turque',asian:'asiatique',sandwich:'sandwichs',vegan:'vegan'};
+
+// ---------- Outils ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {get(k,d){try{return JSON.parse(localStorage.getItem(k)) ?? d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const dist = (a,b) => {const R=6371e3,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;
+  const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const fmtD = m => m < 1000 ? `${Math.round(m/10)*10} m` : `${(m/1000).toFixed(1).replace('.',',')} km`;
+const fmtW = m => `${Math.max(1, Math.round(m/80))} min à pied`;
+const fmtNote = (nb,total) => nb ? `<span class="stars">★ ${(total/nb).toFixed(1).replace('.',',')}</span> · ${nb} avis` : '';
+const JOURS = {Mo:'lun',Tu:'mar',We:'mer',Th:'jeu',Fr:'ven',Sa:'sam',Su:'dim',PH:'jours fériés',off:'fermé',closed:'fermé'};
+const fmtHoraires = h => h.split(';').map(s => s.trim().replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off|closed)\b/g, m => JOURS[m])).join('\n');
+const okUrl = u => /^https?:\/\//i.test(u||'') ? u : (u && /^[\w.-]+\.[a-z]{2,}/i.test(u) ? 'https://' + u : null);
+
+// ---------- État ----------
+let point = PARIS, rayon = store.get('alentour.rayon', 500);
+let actives = new Set(store.get('alentour.cats', ['manger']));
+let favMode = false, lieux = [], notes = {}, cache = new Map(), reqId = 0;
+let favoris = store.get('alentour.favoris', {});
+
+// ---------- Carte ----------
+const map = L.map('map', {zoomControl: true}).setView(PARIS, 16);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+const calque = L.layerGroup().addTo(map);
+const moi = L.circleMarker(PARIS, {radius: 9, color: '#fff', weight: 3, fillColor: '#1C7ED6', fillOpacity: 1}).addTo(map).bindTooltip('Toi');
+const cercle = L.circle(PARIS, {radius: rayon, color: '#0B5E4A', weight: 2, fillOpacity: .05, interactive: false}).addTo(map);
+map.on('click', e => placer([e.latlng.lat, e.latlng.lng], 'Point choisi sur la carte'));
+
+function placer(p, pourquoi) {
+  point = p; moi.setLatLng(p); cercle.setLatLng(p);
+  map.fitBounds(cercle.getBounds(), {padding: [20, 20]});
+  info(pourquoi);
+  chercher();
+}
+
+// ---------- Filtres ----------
+const filters = $('#filters');
+filters.innerHTML = CATS.map(c => `<button class="chip" type="button" data-cat="${c.id}" style="--c:${c.c}" aria-pressed="${actives.has(c.id)}"><i></i>${c.nom}</button>`).join('')
+  + `<button class="chip" type="button" data-fav style="--c:#E0A100" aria-pressed="false">★ Favoris</button>`
+  + `<select id="rayon" aria-label="Rayon">${[250,500,1000,2000].map(r => `<option value="${r}" ${r==rayon?'selected':''}>${fmtD(r)}</option>`).join('')}</select>`;
+filters.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.fav !== undefined) { favMode = !favMode; b.setAttribute('aria-pressed', favMode); return afficher(); }
+  const id = b.dataset.cat;
+  actives.has(id) ? actives.delete(id) : actives.add(id);
+  b.setAttribute('aria-pressed', actives.has(id));
+  store.set('alentour.cats', [...actives]);
+  if (favMode) { favMode = false; filters.querySelector('[data-fav]').setAttribute('aria-pressed', false); }
+  chercher();
+});
+$('#rayon').addEventListener('change', e => {
+  rayon = +e.target.value; store.set('alentour.rayon', rayon);
+  cercle.setRadius(rayon); map.fitBounds(cercle.getBounds(), {padding: [20, 20]});
+  chercher();
+});
+
+// ---------- Recherche des lieux (OpenStreetMap / Overpass) ----------
+const info = (t, err) => { const el = $('#info'); el.textContent = t; el.classList.toggle('err', !!err); };
+const catDe = tags => CATS.find(c => c.tags.some(([k, vs]) => vs.includes(tags[k])) && (!c.named || tags.name));
+const typeDe = (tags, cat) => { for (const [k, vs] of cat.tags) if (vs.includes(tags[k])) return tags[k]; };
+
+async function overpass(q) {
+  let derniere;
+  for (const url of OVERPASS) {
+    try {
+      const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+      if (r.ok) return (await r.json()).elements || [];
+      derniere = new Error('HTTP ' + r.status);
+    } catch (e) { derniere = e; }
+  }
+  throw derniere;
+}
+
+async function chercher() {
+  if (favMode) return afficher();
+  const cats = CATS.filter(c => actives.has(c.id));
+  if (!cats.length) { lieux = []; info('Choisis au moins un type d\'endroit en haut.'); return afficher(); }
+  const id = ++reqId;
+  const cle = `${cats.map(c => c.id)}|${point[0].toFixed(4)},${point[1].toFixed(4)}|${rayon}`;
+  info('Recherche autour de toi…');
+  try {
+    let res = cache.get(cle);
+    if (!res) {
+      const a = `(around:${rayon},${point[0]},${point[1]})`;
+      const parts = cats.flatMap(c => c.tags.map(([k, vs]) => `nwr["${k}"~"^(${vs.join('|')})$"]${c.named ? '["name"]' : ''}${a};`));
+      const els = await overpass(`[out:json][timeout:25];(${parts.join('')});out center tags 600;`);
+      res = els.map(e => {
+        const t = e.tags || {}, cat = catDe(t); if (!cat) return null;
+        const pos = e.type === 'node' ? [e.lat, e.lon] : e.center ? [e.center.lat, e.center.lon] : null; if (!pos) return null;
+        const type = typeDe(t, cat);
+        return {id: `${e.type}-${e.id}`, cat: cat.id, type, nom: t.name || TYPES[type], pos, tags: t};
+      }).filter(Boolean);
+      if (actives.has('pratique')) res = await avecVelib(res);
+      cache.set(cle, res);
+    }
+    if (id !== reqId) return;
+    lieux = res;
+    afficher();
+    chargerNotes(lieux.slice(0, 60).map(l => l.id));
+  } catch (e) {
+    if (id !== reqId) return;
+    console.warn(e);
+    info('Impossible de charger les lieux (serveur OpenStreetMap occupé). Réessaie dans un instant.', true);
+  }
+}
+
+// Vélib en temps réel : remplace les stations OpenStreetMap par les données officielles (vélos dispo).
+let velibCache = null;
+async function avecVelib(res) {
+  try {
+    if (!velibCache || Date.now() - velibCache.t > 60000) {
+      const [inf, st] = await Promise.all(['station_information.json', 'station_status.json'].map(f => fetch(VELIB + f).then(r => r.json())));
+      const etat = Object.fromEntries(st.data.stations.map(s => [s.station_id, s]));
+      velibCache = {t: Date.now(), stations: inf.data.stations.map(s => ({...s, etat: etat[s.station_id]}))};
+    }
+    const proches = velibCache.stations.filter(s => dist(point, [s.lat, s.lon]) <= rayon).map(s => {
+      const e = s.etat || {}, types = Object.assign({}, ...(e.num_bikes_available_types || []));
+      return {id: `velib-${s.station_id}`, cat: 'pratique', type: 'bicycle_rental', nom: `Vélib · ${s.name}`, pos: [s.lat, s.lon], tags: {},
+        velib: {meca: types.mechanical ?? 0, elec: types.ebike ?? 0, places: e.num_docks_available ?? 0, ouverte: e.is_renting === 1}};
+    });
+    return res.filter(l => l.type !== 'bicycle_rental').concat(proches);
+  } catch (e) { console.warn('Vélib indisponible', e); return res; }
+}
+
+// ---------- Affichage ----------
+function afficher() {
+  let liste;
+  if (favMode) {
+    liste = Object.values(favoris);
+    info(liste.length ? `${liste.length} favori${liste.length > 1 ? 's' : ''}` : 'Pas encore de favori : ouvre un lieu et touche « ☆ Favori ».');
+  } else {
+    liste = lieux.filter(l => actives.has(l.cat) && dist(point, l.pos) <= rayon);
+    if (CATS.some(c => actives.has(c.id)) && !$('#info').classList.contains('err'))
+      info(liste.length ? `${liste.length} endroit${liste.length > 1 ? 's' : ''} à moins de ${fmtD(rayon)}` : `Rien trouvé à moins de ${fmtD(rayon)}. Agrandis le rayon ou change de filtre.`);
+  }
+  liste = liste.map(l => ({...l, d: dist(point, l.pos)})).sort((a, b) => a.d - b.d);
+  calque.clearLayers();
+  const ul = $('#list');
+  ul.innerHTML = '';
+  if (!liste.length) ul.innerHTML = '<li class="vide">Aucun endroit à afficher.</li>';
+  for (const l of liste) {
+    const cat = CATS.find(c => c.id === l.cat) || CATS[6];
+    const m = L.circleMarker(l.pos, {radius: 7, color: '#fff', weight: 2, fillColor: cat.c, fillOpacity: .95}).addTo(calque);
+    m.bindTooltip(esc(l.nom)); m.on('click', () => ouvrir(l));
+    const li = document.createElement('li');
+    const n = notes[l.id];
+    const sous = l.velib ? `🚲 ${l.velib.meca} · ⚡ ${l.velib.elec} · ${l.velib.places} places` : TYPES[l.type] + (l.tags.cuisine ? ' · ' + (CUISINE[l.tags.cuisine.split(';')[0]] || l.tags.cuisine.split(';')[0]) : '');
+    li.innerHTML = `<button type="button" style="--c:${cat.c}"><i></i><b>${esc(l.nom)}</b><span class="d">${fmtD(l.d)}</span>
+      <small>${esc(sous)}${n && n.nb ? ' · ' + fmtNote(n.nb, n.total) : ''}</small><span class="w">${fmtW(l.d)}</span></button>`;
+    li.firstChild.addEventListener('click', () => { map.panTo(l.pos); ouvrir(l); });
+    li.addEventListener('mouseenter', () => m.setStyle({radius: 11}));
+    li.addEventListener('mouseleave', () => m.setStyle({radius: 7}));
+    ul.append(li);
+  }
+}
+
+// ---------- Position ----------
+function localiser(auto) {
+  if (!navigator.geolocation) return auto && placer(PARIS, 'Ton navigateur ne donne pas ta position : touche la carte pour choisir un point.');
+  info('On cherche ta position…');
+  navigator.geolocation.getCurrentPosition(p => {
+    const pos = [p.coords.latitude, p.coords.longitude];
+    if (dist(pos, PARIS) > 25000) placer(PARIS, 'Alentour couvre Paris pour l\'instant : on commence à Châtelet. Touche la carte pour changer de point.');
+    else placer(pos, 'Autour de toi');
+  }, () => placer(PARIS, 'Position refusée : on commence à Châtelet. Touche la carte ou cherche une adresse.'),
+  {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
+}
+$('#loc').addEventListener('click', () => localiser(false));
+
+// ---------- Recherche d'adresse (Géoplateforme IGN) ----------
+let tSugg;
+$('#q').addEventListener('input', e => {
+  clearTimeout(tSugg);
+  const q = e.target.value.trim();
+  if (q.length < 3) return $('#sugg').innerHTML = '';
+  tSugg = setTimeout(() => suggerer(q), 300);
+});
+$('#search').addEventListener('submit', e => { e.preventDefault(); const b = $('#sugg button'); if (b) b.click(); else suggerer($('#q').value.trim(), true); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Escape') $('#sugg').innerHTML = ''; });
+async function suggerer(q, auto) {
+  if (!q) return;
+  try {
+    const u = `${GEOCODE}?q=${encodeURIComponent(q)}&index=address,poi&limit=6&lat=${PARIS[0]}&lon=${PARIS[1]}`;
+    const feats = (await (await fetch(u)).json()).features || [];
+    const ul = $('#sugg');
+    ul.innerHTML = feats.map((f, i) => {
+      const p = f.properties || {}, nom = p.label || (p.name && [].concat(p.name)[0]) || q;
+      const sous = p.city ? [].concat(p.city)[0] : (p.context || '');
+      return `<li><button type="button" data-i="${i}">${esc(nom)}<small>${esc(sous)}</small></button></li>`;
+    }).join('') || '<li class="vide">Aucun résultat</li>';
+    ul.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const f = feats[b.dataset.i], [lon, lat] = f.geometry.coordinates;
+      $('#q').value = b.firstChild.textContent; ul.innerHTML = '';
+      placer([lat, lon], 'Autour de « ' + b.firstChild.textContent + ' »');
+    }));
+    if (auto && feats.length) ul.querySelector('button').click();
+  } catch (e) { console.warn(e); $('#sugg').innerHTML = '<li class="vide">Recherche indisponible</li>'; }
+}
+document.addEventListener('click', e => { if (!e.target.closest('#search')) $('#sugg').innerHTML = ''; });
+
+// ---------- Fiche d'un lieu ----------
+const fiche = $('#fiche');
+let courant = null, unsubAvis = null;
+fiche.addEventListener('click', e => { if (e.target === fiche || e.target.closest('[data-close]')) fiche.close(); });
+fiche.addEventListener('close', () => { unsubAvis && unsubAvis(); unsubAvis = null; courant = null; });
+
+function ouvrir(l) {
+  courant = l;
+  const t = l.tags, cat = CATS.find(c => c.id === l.cat);
+  $('#fNom').textContent = l.nom;
+  $('#fType').innerHTML = `<span style="color:${cat?.c}">●</span> ${esc(TYPES[l.type] || '')} · ${fmtD(dist(point, l.pos))} · ${fmtW(dist(point, l.pos))}`;
+  const rows = [];
+  const adr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  if (adr) rows.push(['Adresse', esc(adr)]);
+  if (l.velib) rows.push(['Vélos', `${l.velib.meca} mécaniques · ${l.velib.elec} électriques<br>${l.velib.places} places libres${l.velib.ouverte ? '' : ' · <b>station fermée</b>'}`]);
+  if (t.cuisine) rows.push(['Cuisine', esc(t.cuisine.split(';').map(c => CUISINE[c] || c).join(', '))]);
+  if (t.opening_hours) rows.push(['Horaires', esc(fmtHoraires(t.opening_hours))]);
+  const tel = t.phone || t['contact:phone'];
+  if (tel) rows.push(['Téléphone', `<a href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">${esc(tel)}</a>`]);
+  const web = okUrl(t.website || t['contact:website']);
+  if (web) rows.push(['Site', `<a href="${esc(web)}" target="_blank" rel="noopener">${esc(web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`]);
+  if (t.wheelchair === 'yes') rows.push(['Accès', 'Accessible en fauteuil roulant']);
+  if (t.fee === 'no' && l.type === 'toilets') rows.push(['Prix', 'Gratuit']);
+  $('#fRows').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') || '<dt>Infos</dt><dd>Pas d\'autres infos pour ce lieu.</dd>';
+  $('#fGo').href = `https://www.google.com/maps/dir/?api=1&destination=${l.pos[0]},${l.pos[1]}&travelmode=walking`;
+  majFav();
+  fiche.showModal();
+  avis(l);
+}
+
+// ---------- Favoris ----------
+function majFav() { const on = !!favoris[courant.id]; $('#fFav').textContent = on ? '★ Dans mes favoris' : '☆ Favori'; $('#fFav').setAttribute('aria-pressed', on); }
+$('#fFav').addEventListener('click', () => {
+  const l = courant;
+  if (favoris[l.id]) delete favoris[l.id];
+  else favoris[l.id] = {id: l.id, cat: l.cat, type: l.type, nom: l.nom, pos: l.pos, tags: l.tags};
+  store.set('alentour.favoris', favoris); majFav(); if (favMode) afficher();
+});
+
+// ---------- Avis (Firebase, facultatif) ----------
+let fb = null;
+const actif = () => !!cfg.apiKey;
+async function base() {
+  if (fb) return fb;
+  const [app, fs, auth] = await Promise.all(['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'].map(f => import(FB + f)));
+  const a = app.initializeApp(cfg);
+  fb = {fs, db: fs.getFirestore(a), auth: auth.getAuth(a), signIn: auth.signInAnonymously};
+  return fb;
+}
+async function uid() { const b = await base(); return b.auth.currentUser?.uid || (await b.signIn(b.auth)).user.uid; }
+
+async function chargerNotes(ids) {
+  if (!actif() || !ids.length) return;
+  try {
+    const {fs, db} = await base();
+    for (let i = 0; i < ids.length; i += 30) {
+      const snap = await fs.getDocs(fs.query(fs.collection(db, 'lieux'), fs.where(fs.documentId(), 'in', ids.slice(i, i + 30))));
+      snap.forEach(d => notes[d.id] = d.data());
+    }
+    afficher();
+  } catch (e) { console.warn('Notes indisponibles', e); }
+}
+
+let maNote = 0, monAvis = null;
+const etoiles = $('.etoiles');
+etoiles.innerHTML = [1,2,3,4,5].map(n => `<button type="button" role="radio" aria-checked="false" aria-label="${n} étoile${n > 1 ? 's' : ''}" data-n="${n}">★</button>`).join('');
+const majEtoiles = () => etoiles.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.n <= maNote); b.setAttribute('aria-checked', +b.dataset.n === maNote); });
+etoiles.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { maNote = +b.dataset.n; majEtoiles(); } });
+const msg = (t, err) => { $('#avisMsg').textContent = t; $('#avisMsg').classList.toggle('err', !!err); };
+
+async function avis(l) {
+  const res = $('#avisResume'), ul = $('#avisListe'), form = $('#avisForm');
+  ul.innerHTML = ''; msg(''); maNote = 0; monAvis = null; majEtoiles();
+  $('#avisTexte').value = ''; $('#avisPseudo').value = store.get('alentour.pseudo', '');
+  $('#avisOk').textContent = 'Publier'; $('#avisTitre').textContent = 'Ton avis'; $('#avisSuppr').hidden = true;
+  if (!actif()) { res.textContent = 'Les avis arrivent bientôt.'; form.hidden = true; return; }
+  res.textContent = 'Chargement des avis…'; form.hidden = false;
+  try {
+    const {fs, db} = await base();
+    const moi = await uid().catch(() => null);
+    if (courant !== l) return;
+    unsubAvis = fs.onSnapshot(fs.query(fs.collection(db, 'lieux', l.id, 'avis'), fs.orderBy('t', 'desc'), fs.limit(50)), snap => {
+      const tous = snap.docs.map(d => ({id: d.id, ...d.data()}));
+      const nb = tous.length, total = tous.reduce((s, a) => s + a.note, 0);
+      notes[l.id] = {nb, total};
+      res.innerHTML = nb ? fmtNote(nb, total) : 'Pas encore d\'avis. Sois le premier !';
+      ul.innerHTML = tous.map(a => `<li><span class="stars">${'★'.repeat(a.note)}</span><span style="opacity:.25">${'★'.repeat(5 - a.note)}</span>
+        <small> · ${esc(a.pseudo)}${a.id === moi ? ' (toi)' : ''} · ${new Date(a.t).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'})}</small>
+        ${a.texte ? `<p>${esc(a.texte)}</p>` : ''}</li>`).join('');
+      const mien = tous.find(a => a.id === moi);
+      if (mien && !monAvis) {
+        monAvis = mien; maNote = mien.note; majEtoiles(); $('#avisTexte').value = mien.texte;
+        $('#avisOk').textContent = 'Modifier'; $('#avisTitre').textContent = 'Ton avis (tu peux le modifier)'; $('#avisSuppr').hidden = false;
+      }
+      if (!mien && monAvis) { monAvis = null; $('#avisOk').textContent = 'Publier'; $('#avisTitre').textContent = 'Ton avis'; $('#avisSuppr').hidden = true; }
+    }, e => { console.warn(e); res.textContent = 'Avis indisponibles pour le moment.'; });
+  } catch (e) { console.warn(e); res.textContent = 'Avis indisponibles pour le moment.'; form.hidden = true; }
+}
+
+$('#avisForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const l = courant, pseudo = $('#avisPseudo').value.trim(), texte = $('#avisTexte').value.trim();
+  if (!maNote) return msg('Choisis une note de 1 à 5 étoiles.', true);
+  if (pseudo.length < 2) return msg('Écris un pseudo (2 caractères minimum).', true);
+  store.set('alentour.pseudo', pseudo);
+  $('#avisOk').disabled = true; msg('Envoi…');
+  try {
+    const {fs, db} = await base(), u = await uid();
+    const lieuRef = fs.doc(db, 'lieux', l.id), avisRef = fs.doc(db, 'lieux', l.id, 'avis', u);
+    const b = fs.writeBatch(db), avant = monAvis;
+    if (avant) b.set(lieuRef, {total: fs.increment(maNote - avant.note)}, {merge: true});
+    else b.set(lieuRef, {nom: l.nom.slice(0, 120), nb: fs.increment(1), total: fs.increment(maNote)}, {merge: true});
+    b.set(avisRef, {note: maNote, texte, pseudo, t: Date.now()});
+    await b.commit();
+    monAvis = {note: maNote, texte};
+    $('#avisOk').textContent = 'Modifier'; $('#avisSuppr').hidden = false;
+    msg(avant ? 'Avis modifié ✔' : 'Merci, ton avis est publié ✔');
+    afficher();
+  } catch (e) { console.warn(e); msg('Envoi impossible. Réessaie.', true); }
+  finally { $('#avisOk').disabled = false; }
+});
+
+$('#avisSuppr').addEventListener('click', async () => {
+  const l = courant, b0 = $('#avisSuppr');
+  if (b0.dataset.sur !== '1') { b0.dataset.sur = '1'; b0.textContent = 'Confirmer la suppression'; setTimeout(() => { b0.dataset.sur = ''; b0.textContent = 'Supprimer mon avis'; }, 4000); return; }
+  b0.dataset.sur = ''; b0.textContent = 'Supprimer mon avis';
+  try {
+    const {fs, db} = await base(), u = await uid();
+    const b = fs.writeBatch(db);
+    b.update(fs.doc(db, 'lieux', l.id), {nb: fs.increment(-1), total: fs.increment(-monAvis.note)});
+    b.delete(fs.doc(db, 'lieux', l.id, 'avis', u));
+    await b.commit();
+    monAvis = null; maNote = 0; majEtoiles(); $('#avisTexte').value = '';
+    $('#avisOk').textContent = 'Publier'; b0.hidden = true; msg('Avis supprimé.');
+    afficher();
+  } catch (e) { console.warn(e); msg('Suppression impossible. Réessaie.', true); }
+});
+
+// ---------- Démarrage ----------
+localiser(true);
+</script>
+</body>
+</html>
