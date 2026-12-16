@@ -381,7 +381,9 @@ async function chercher() {
   } catch (e) {
     if (id !== reqId) return;
     console.warn(e);
-    info('Impossible de charger les lieux pour le moment. Réessaie dans un instant.', true);
+    const hors = meta && (point[0] < meta.bbox[0] || point[0] > meta.bbox[2] || point[1] < meta.bbox[1] || point[1] > meta.bbox[3]);
+    info(hors ? 'Alentour couvre l\'Île-de-France pour l\'instant. Touche la carte ou cherche une adresse en Île-de-France.'
+      : 'Impossible de charger les lieux pour le moment. Réessaie dans un instant.', true);
   }
 }
 
@@ -456,7 +458,7 @@ function localiser(auto) {
   info('On cherche ta position…');
   navigator.geolocation.getCurrentPosition(p => {
     const pos = [p.coords.latitude, p.coords.longitude];
-    if (dist(pos, PARIS) > 25000) placer(PARIS, 'Alentour couvre Paris pour l\'instant : on commence à Châtelet. Touche la carte pour changer de point.');
+    if (dist(pos, PARIS) > 90000) placer(PARIS, 'Alentour couvre l\'Île-de-France pour l\'instant : on commence à Châtelet. Touche la carte pour changer de point.');
     else placer(pos, 'Autour de toi');
   }, () => placer(PARIS, 'Position refusée : on commence à Châtelet. Touche la carte ou cherche une adresse.'),
   {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
